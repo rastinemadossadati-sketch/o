@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قرارداد اتاق</title>
+<style>
+:root{--ink:#16242b;--mute:#5b6b73;--bg:#eef2f4;--paper:#fff;--line:#d5dde1;--accent:#0e6b63;--accent-d:#0a4f49;--ok:#13764a;--bad:#b42323;--wait:#946200}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.9 Vazirmatn,Tahoma,"Segoe UI",sans-serif}
+header{background:var(--ink);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;flex-wrap:wrap;gap:8px}
+header a{color:#fff;text-decoration:none}
+.logo{font-weight:700;font-size:1.2rem}
+nav{display:flex;gap:16px;font-size:.95rem}
+nav a,nav button{color:#cfe3e0;background:none;border:0;font:inherit;cursor:pointer;padding:0}
+nav a:hover,nav button:hover{color:#fff}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+.paper{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:28px}
+.hero h1{font-size:2rem;margin:0 0 8px}
+.hero p{color:var(--mute);margin:0 0 20px}
+.sign{margin-top:28px;display:flex;gap:32px;color:var(--mute);font-size:.9rem}
+.sign span{flex:1;border-top:1px solid var(--ink);padding-top:6px;text-align:center}
+.btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 22px;font:inherit;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--accent-d)}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--accent)}
+.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}
+.btn:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+label{display:block;margin:14px 0 4px;font-weight:600}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+input[type=file]{padding:8px}
+input:focus,.btn:focus-visible,nav a:focus-visible,nav button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--mute);font-size:.85rem;margin-top:2px}
+.msg{margin-top:14px;padding:10px 14px;border-radius:6px;display:none}
+.msg.err{display:block;background:#fbe9e9;color:var(--bad)}
+.msg.good{display:block;background:#e5f4ec;color:var(--ok)}
+.badge{display:inline-block;padding:2px 12px;border-radius:99px;font-size:.85rem;font-weight:600}
+.pending{background:#fdf1d4;color:var(--wait)}.approved{background:#e0f2e9;color:var(--ok)}.rejected{background:#fbe3e3;color:var(--bad)}
+.media{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.media img{width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.media video{width:260px;max-width:100%;border-radius:6px;background:#000}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{padding:6px 16px;border-radius:99px;border:1px solid var(--line);background:#fff;font:inherit;cursor:pointer}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 4px;font-size:1.05rem}
+.meta{color:var(--mute);font-size:.92rem;direction:ltr;text-align:right}
+@media(prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<header><a class="logo" href="#/">قرارداد اتاق</a><nav id="nav"></nav></header>
+<main id="app"></main>
+<script>
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST = {pending:'در انتظار بررسی', approved:'تایید شده', rejected:'رد شده'};
+const badge = s => `<span class="badge ${s}">${ST[s]}</span>`;
+async function api(url, opt = {}) {
+  const r = await fetch(url, {credentials:'same-origin', ...opt});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'خطا در ارتباط با سرور');
+  return j;
+}
+const jpost = (u, b) => api(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b)});
+const msg = (t, k = 'err') => { const m = $('#msg'); m.className = 'msg ' + k; m.textContent = t; };
+let me = {role:null};
+
+async function nav() {
+  me = await api('/api/me').catch(() => ({role:null}));
+  $('#nav').innerHTML = me.role === 'user' ? `<a href="#/panel">پنل من</a><button id="out">خروج</button>`
+    : me.role === 'admin' ? `<a href="#/admin">پنل مدیریت</a><button id="out">خروج</button>`
+    : `<a href="#/register">ثبت‌نام</a><a href="#/login">ورود</a><a href="#/admin-login">مدیر</a>`;
+  const o = $('#out'); if (o) o.onclick = async () => { await api('/api/logout', {method:'POST'}); location.hash = '#/'; route(); };
+}
+
+const views = {
+  '': () => `<div class="paper hero"><h1>قرارداد اتاق</h1>
+    <p>ثبت‌نام و احراز هویت برای قرارداد اتاق. هویت خود را ثبت کنید تا پس از بررسی مدیر، حساب شما تایید شود.</p>
+    <div class="row"><a class="btn" href="#/register">ثبت‌نام</a><a class="btn ghost" href="#/login">ورود</a></div>
+    <div class="sign"><span>امضای مستاجر</span><span>امضای موجر</span></div></div>`,
+
+  register: () => `<div class="paper"><h2>ثبت‌نام</h2>
+    <form id="f"><label>نام و نام خانوادگی</label><input name="fullName" required autocomplete="name">
+    <label>کد ملی</label><input name="nationalId" required inputmode="numeric" maxlength="10" dir="ltr">
+    <label>شماره موبایل</label><input name="mobile" required inputmode="numeric" maxlength="11" placeholder="09123456789" dir="ltr">
+    <label>عکس فرد</label><input type="file" name="photo" accept="image/*" required><div class="hint">عکس واضح از چهره، فقط فایل تصویر</div>
+    <label>فیلم فرد</label><input type="file" name="video" accept="video/*" required><div class="hint">یک ویدیوی کوتاه از چهره، حداکثر ۶۰ مگابایت</div>
+    <div id="msg" class="msg" role="alert"></div>
+    <div class="row"><button class="btn" id="go">ارسال ثبت‌نام</button></div></form></div>`,
+
+  login: () => `<div class="paper"><h2>ورود</h2>
+    <form id="f"><label>کد ملی</label><input name="nationalId" required inputmode="numeric" maxlength="10" dir="ltr">
+    <label>شماره موبایل</label><input name="mobile" required inputmode="numeric" maxlength="11" dir="ltr">
+    <div id="msg" class="msg" role="alert"></div>
+    <div class="row"><button class="btn">ورود</button><a class="btn ghost" href="#/register">ثبت‌نام ندارید؟</a></div></form></div>`,
+
+  'admin-login': () => `<div class="paper"><h2>ورود مدیر</h2>
+    <form id="f"><label>نام کاربری</label><input name="username" required dir="ltr" autocomplete="username">
+    <label>رمز عبور</label><input type="password" name="password" required dir="ltr" autocomplete="current-password">
+    <div id="msg" class="msg" role="alert"></div><div class="row"><button class="btn">ورود</button></div></form></div>`,
+};
+
+function bind() {
+  const f = $('#f'); if (!f) return;
+  const h = location.hash.slice(2);
+  f.onsubmit = async e => {
+    e.preventDefault(); const b = f.querySelector('button'); b.disabled = true;
+    try {
+      if (h === 'register') {
+        await api('/api/register', {method:'POST', body:new FormData(f)});
+        app.innerHTML = `<div class="paper"><h2>ثبت‌نام انجام شد</h2><p>اطلاعات شما برای بررسی ارسال شد. بعد از ورود می‌توانید وضعیت را ببینید.</p><a class="btn" href="#/login">ورود</a></div>`;
+      } else {
+        await jpost(h === 'login' ? '/api/login' : '/api/admin/login', Object.fromEntries(new FormData(f)));
+        location.hash = h === 'login' ? '#/panel' : '#/admin'; route();
+      }
+    } catch (x) { msg(x.message); b.disabled = false; }
+  };
+}
+
+async function panel() {
+  if (me.role !== 'user') return location.hash = '#/login';
+  const u = me.user;
+  app.innerHTML = `<div class="paper"><h2>سلام ${esc(u.fullName)}</h2>
+    <p>وضعیت حساب: ${badge(u.status)}</p>
+    ${u.status === 'rejected' ? `<p>دلیل رد: ${esc(u.reason || 'ذکر نشده')}</p>` : ''}
+    ${u.status === 'approved' ? '<p>هویت شما تایید شد.</p>' : u.status === 'pending' ? '<p>مدیر به‌زودی اطلاعات شما را بررسی می‌کند.</p>' : ''}
+    <p class="meta">کد ملی: ${esc(u.nationalId)} | موبایل: ${esc(u.mobile)}</p>
+    <div class="media"><img src="/files/${u.photo}" alt="عکس شما"><video src="/files/${u.video}" controls preload="metadata"></video></div></div>`;
+}
+
+let filter = 'pending';
+async function admin() {
+  if (me.role !== 'admin') return location.hash = '#/admin-login';
+  const users = await api('/api/admin/users');
+  const cnt = s => users.filter(u => u.status === s).length;
+  const list = users.filter(u => u.status === filter);
+  app.innerHTML = `<h2>پنل مدیریت</h2><div class="tabs">${Object.keys(ST).map(s => `<button data-s="${s}" class="${s === filter ? 'on' : ''}">${ST[s]} (${cnt(s)})</button>`).join('')}</div>` +
+    (list.length ? list.map(u => `<div class="card"><h3>${esc(u.fullName)} ${badge(u.status)}</h3>
+      <div class="meta">${esc(u.nationalId)} | ${esc(u.mobile)} | ${new Date(u.createdAt).toLocaleString('fa-IR')}</div>
+      ${u.reason ? `<div class="hint">دلیل رد: ${esc(u.reason)}</div>` : ''}
+      <div class="media"><img src="/files/${u.photo}" alt=""><video src="/files/${u.video}" controls preload="metadata"></video></div>
+      <div class="row" style="margin:0">
+        ${u.status !== 'approved' ? `<button class="btn ok" data-a="approved" data-id="${u.id}">تایید</button>` : ''}
+        ${u.status !== 'rejected' ? `<button class="btn bad" data-a="rejected" data-id="${u.id}">رد</button>` : ''}
+        <button class="btn ghost" data-a="delete" data-id="${u.id}">حذف</button></div></div>`).join('')
+      : '<div class="paper">موردی در این دسته وجود ندارد.</div>');
+  app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { filter = b.dataset.s; admin(); });
+  app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const {a, id} = b.dataset;
+    try {
+      if (a === 'delete') { if (!confirm('این کاربر و فایل‌هایش برای همیشه حذف شود؟')) return; await api('/api/admin/users/' + id, {method:'DELETE'}); }
+      else { const reason = a === 'rejected' ? prompt('دلیل رد (اختیاری):') : ''; if (reason === null) return; await jpost(`/api/admin/users/${id}/status`, {status:a, reason}); }
+      admin();
+    } catch (x) { alert(x.message); }
+  });
+}
+
+async function route() {
+  await nav();
+  const h = location.hash.slice(2);
+  if (h === 'panel') return panel();
+  if (h === 'admin') return admin();
+  app.innerHTML = (views[h] || views['']) (); bind();
+}
+addEventListener('hashchange', route); route();
+</script>
+</body>
+</html>
